@@ -12,6 +12,15 @@ A userscript for [lestrades.com](https://lestrades.com) that finds fair trades f
 
 ---
 
+## What's new in 1.3
+
+- **Auto-update.** Tampermonkey now picks up new versions from this repository by itself.
+- **Faster Picker.** Ticking a game responds right away, even with hundreds of games on a side; long lists scroll and filter more smoothly.
+- **Exact check for 3 per side and *up to*.** Only games that really appear in a trade within your ratio can be picked.
+- **Ticked trades total.** The Trades tab's bottom bar shows how many trades are ticked, what each side gives and the combined ratio.
+- **Queue on narrow windows** folds into a small "📋 Queued offers" tab inside the window; click it to open.
+- The hide checkboxes in the bottom bar no longer move when you tick something.
+
 ## What's new in 1.1
 
 - **One window everywhere.** The offer page now uses the same Match Radar window as the matches pages, with a **Trades** tab and a **🎯 Picker** tab.

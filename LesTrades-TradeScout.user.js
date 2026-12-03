@@ -2,10 +2,13 @@
 // @name         Lestrades Trade Scout
 // @namespace    https://lestrades.com/
 // @author       eddie-the-eagle
-// @version      1.1
+// @version      1.3
 // @description  Finds fair trades on lestrades.com, sorted by how close they are to an even swap (ratio = what you get ÷ what you give). Match Radar on offer and matches pages: trades per trader, By my item / By their item, and a Picker to build 1, 2, 3 or "up to" N games per side with best combos and a live ratio. Queue several offers to one trader, combine them, and preview each in its own tab. Never sends an offer for you.
 // @match        https://lestrades.com/*
 // @match        https://www.lestrades.com/*
+// @homepageURL  https://github.com/Eddie-The-Eagle/LesTrades-TradeScout
+// @updateURL    https://raw.githubusercontent.com/Eddie-The-Eagle/LesTrades-TradeScout/main/LesTrades-TradeScout.user.js
+// @downloadURL  https://raw.githubusercontent.com/Eddie-The-Eagle/LesTrades-TradeScout/main/LesTrades-TradeScout.user.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_addStyle
@@ -15,7 +18,7 @@
 (function () {
     'use strict';
 
-    console.log("[Trade Scout] Script initialized (v1.1).");
+    console.log("[Trade Scout] Script initialized (v1.3).");
 
     // =====================================================================
     // Shared helpers
@@ -75,6 +78,26 @@
         #st-queue .st-queue-del { color: #777; cursor: pointer; font-size: 13px; line-height: 1; padding: 2px 4px; border-radius: 3px; user-select: none; }
         #st-queue .st-queue-del:hover { color: #fff; background: #e74c3c; }
         #st-queue button:disabled { opacity: 0.4; cursor: default !important; }
+        .st-q-fold { display: none; }
+        .st-q-row { display: flex; justify-content: space-between; }
+        a.st-steam { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; cursor: pointer; }
+        a.st-gg { margin-left: 4px; padding: 0 3px; font-size: 9px; font-weight: bold; color: #8ab4f8; border: 1px solid #556; border-radius: 3px; text-decoration: none; vertical-align: middle; }
+        button.st-edit { background: none; border: none; padding: 0 2px; margin-left: 2px; cursor: pointer; font-size: 11px; color: #777; }
+        .st-fr-l { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .st-fr-l input.st-free { width: 15px; height: 15px; cursor: pointer; flex: none; }
+        .st-fr-n { font-size: 12px; color: #fff; }
+        .st-fr-p.m { color: #28a745; } .st-fr-p.t { color: #e74c3c; }
+        .st-free-proj { display: inline-block; min-width: 46px; text-align: right; font-size: 10px; color: #888; white-space: nowrap; }
+        .st-free-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; background: #1a1a2b; padding: 6px 8px; border-radius: 4px; border: 1px solid #2a2a40; cursor: pointer;
+            content-visibility: auto; contain-intrinsic-size: auto 34px; }
+        @media (max-width: 1740px) {
+            #st-queue { right: auto !important; left: 8px; top: 48px !important; margin: 0 !important; z-index: 5; max-height: calc(100% - 120px) !important; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+            #st-queue .st-q-head { cursor: pointer; }
+            #st-queue .st-q-fold { display: inline; color: #888; margin-left: 6px; }
+            #st-queue:not(.st-open) { width: auto !important; padding: 6px 10px !important; }
+            #st-queue:not(.st-open) .st-q-body, #st-queue:not(.st-open) #st-queue-clear { display: none; }
+            #st-queue:not(.st-open) .st-q-head { margin-bottom: 0 !important; }
+        }
         #st-radar-body.st-fill { display: flex; flex-direction: column; }
         #st-radar-body.st-fill > div:not(#st-radar-loadnote) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .st-fill .st-free-wrap, .st-fill .st-fp-main, .st-fill .st-fp-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -309,7 +332,7 @@
     function gameLink(g) {
         const exact = !!g.steamUrl;
         const lt = !exact && g.lestradesUrl ? ` data-lt="${esc(g.lestradesUrl)}"` : '';
-        return `<a href="${esc(steamUrlFor(g))}"${lt} data-exact="${exact ? 1 : 0}" target="_blank" rel="noopener noreferrer" class="st-steam" title="Open on Steam (new tab)" style="color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; cursor: pointer;">${esc(g.title)}</a>${ggLink(g)}`;
+        return `<a href="${esc(steamUrlFor(g))}"${lt} data-exact="${exact ? 1 : 0}" target="_blank" rel="noopener noreferrer" class="st-steam" title="Open on Steam (new tab)">${esc(g.title)}</a>${ggLink(g)}`;
     }
 
     // ---- GG.deals link: exact page when the site gives us the slug, otherwise looked up from the game's Lestrade's page ----
@@ -319,7 +342,7 @@
         const cached = g.lestradesUrl && ggLookup[g.lestradesUrl];
         const href = g.ggu ? `https://gg.deals/game/${g.ggu}/` : cached || `https://gg.deals/games/?title=${encodeURIComponent(g.title)}`;
         const lt = !g.ggu && !cached && g.lestradesUrl ? ` data-lt="${esc(g.lestradesUrl)}"` : '';
-        return `<a href="${esc(href)}"${lt} class="st-gg" target="_blank" rel="noopener noreferrer" title="Open on GG.deals (new tab)" style="margin-left:4px; padding:0 3px; font-size:9px; font-weight:bold; color:#8ab4f8; border:1px solid #556; border-radius:3px; text-decoration:none; vertical-align:middle;">gg</a>`;
+        return `<a href="${esc(href)}"${lt} class="st-gg" target="_blank" rel="noopener noreferrer" title="Open on GG.deals (new tab)">gg</a>`;
     }
 
     // Opens a link whose real target must be looked up from the game's Lestrade's page first (result cached)
@@ -365,7 +388,7 @@
     function pTag(title, shown, unit) {
         if (unit === undefined) unit = shown;
         const custom = getCustomPrice(title) !== null;
-        return `($<span class="st-pv">${shown.toFixed(2)}</span><button type="button" class="st-edit" data-title="${esc(title)}" data-unit="${unit}" title="${custom ? 'Custom price (click to change)' : 'Edit price'}" style="background:none; border:none; padding:0 2px; margin-left:2px; cursor:pointer; font-size:11px; color:${custom ? '#f39c12' : '#777'};">✎</button>)`;
+        return `($<span class="st-pv">${shown.toFixed(2)}</span><button type="button" class="st-edit" data-title="${esc(title)}" data-unit="${unit}" title="${custom ? 'Custom price (click to change)' : 'Edit price'}"${custom ? ' style="color:#f39c12"' : ''}>✎</button>)`;
     }
     function startPriceEdit(btn) {
         const pv = btn.previousElementSibling;
@@ -1990,6 +2013,7 @@
                             <label style="display:flex; align-items:center; cursor:pointer; font-size:12px; color:#ddd;" title="Hide games, trades and combos that use a game already in your trade (or a queued one), instead of greying them out"><input type="checkbox" id="st-modal-hide-sel" ${radarSettings.hideSelected ? 'checked' : ''}>Hide in trade</label>
                         </span>
                     </span>
+                    <span id="st-trades-sum" style="flex:1; min-width:0; text-align:center; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
                     <span style="display:flex; gap:8px; flex:none;">
                         <button id="st-combo-clear" style="padding:8px 12px; background:#444; color:#fff; border:none; border-radius:4px; cursor:pointer;">Clear</button>
                         <button type="button" id="st-queue-add" title="Keep this trade in the queue and build another one" style="padding:8px 12px; background:#8e6b1f; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:bold; white-space:nowrap;">＋ Add to queue</button>
@@ -2018,7 +2042,7 @@
                 if (t.classList && t.classList.contains('st-queue-mark')) { if (t.checked) queueMarked.add(+t.dataset.i); else queueMarked.delete(+t.dataset.i); renderQueue(); return; }
                 if (t.closest && t.closest('#st-queue-merge')) { mergeQueued(); updateComboBar(); return; }
                 if (t.id === 'st-combo-clear') { clearAllSelections(); return; }
-                if (t.id === 'st-xp-clear') { freeSel.m.clear(); freeSel.t.clear(); document.querySelectorAll('.st-free-filter').forEach(i => { i.value = ''; }); updateFreeUi(); return; }
+                if (t.id === 'st-xp-clear') { freeSel.m.clear(); freeSel.t.clear(); document.querySelectorAll('.st-free-filter').forEach(i => { i.value = ''; }); document.querySelectorAll('input.st-free:checked').forEach(b => { b.checked = false; }); updateFreeLive(); scheduleFreeUi(); return; }
                 if (t.id === 'st-combo-preview' || t.id === 'st-queue-preview') { previewCombined(); return; }
                 const fcombo = t.closest && t.closest('.st-free-combo');
                 if (fcombo) {
@@ -2097,7 +2121,8 @@
                     const set = freeSel[t.dataset.side];
                     if (t.checked) set.add(t.dataset.id); else set.delete(t.dataset.id);
                     if (t.checked) dropConflicts(freeKeys(), 'free');
-                    updateFreeUi();
+                    updateFreeLive();
+                    scheduleFreeUi();
                     return;
                 }
                 if (t.id === 'st-radar-sort') { radarSettings.sort = t.value; radarTraderShown = 40; saveRadarSettings(); renderRadarBody(); }
@@ -2265,6 +2290,7 @@
     function renderQueue() {
         const box = byId('st-queue');
         if (!box) return;
+        if (!box.dataset.fold) { box.dataset.fold = '1'; box.addEventListener('click', e => { if (e.target.closest('.st-q-head') && !e.target.closest('button')) { box.classList.toggle('st-open'); renderQueue(); } }); }
         const items = queueItems();
         box.style.display = items.length ? 'block' : 'none';
         [...queueMarked].forEach(i => { if (i >= items.length) queueMarked.delete(i); });
@@ -2276,9 +2302,9 @@
         const tr = give > 0 ? get / give : 0;
         const marked = [...queueMarked];
         const mg = marked.reduce((a, i) => a + items[i].give, 0), mt = marked.reduce((a, i) => a + items[i].get, 0);
-        box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <b style="font-size:13px; color:#f39c12;" title="Each one becomes its own offer. Preview opens one tab per offer.">📋 Queued offers (${items.length})</b>
-                <button id="st-queue-clear" style="padding:4px 10px; background:#444; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:11px;">Clear</button></div>
+        box.innerHTML = `<div class="st-q-head" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <b style="font-size:13px; color:#f39c12;" title="Each one becomes its own offer. Preview opens one tab per offer.">📋 Queued offers (${items.length})<span class="st-q-fold">${box.classList.contains('st-open') ? '▴' : '▾'}</span></b>
+                <button id="st-queue-clear" style="padding:4px 10px; background:#444; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:11px;">Clear</button></div><div class="st-q-body">
             `
             + items.map((it, i) => { const r = it.give > 0 ? it.get / it.give : 0; return `<div style="background:#222235; border:1px solid ${queueMarked.has(i) ? '#4e9af1' : '#333'}; border-radius:6px; padding:6px 8px; margin-bottom:6px; font-size:12px;">
                 <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
@@ -2296,11 +2322,11 @@
                 </div></div>`; }).join('')
             + `<button id="st-queue-merge" ${marked.length >= 2 ? '' : 'disabled'} title="Tick two or more offers above to combine them into one" style="width:100%; padding:6px; margin-bottom:6px; background:#4e9af1; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold;">${marked.length >= 2 ? `Combine ${marked.length} into one offer · ratio ${(mg > 0 ? mt / mg : 0).toFixed(2)}` : 'Combine ticked offers'}</button>`
             + `<div style="border-top:1px solid #333; padding-top:6px; font-size:12px;">
-                <div style="display:flex; justify-content:space-between;"><span style="color:#aaa;">You give in total</span><b style="color:#28a745;">$${give.toFixed(2)}</b></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:#aaa;">They give in total</span><b style="color:#e74c3c;">$${get.toFixed(2)}</b></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:#aaa;">Total ratio</span><b style="color:${rc(tr)};">${tr.toFixed(2)}</b></div>
-                <div style="display:flex; justify-content:space-between;"><span style="color:#aaa;" title="How far the total is from an even trade">Value left over</span><b style="color:#ccc;">${get - give >= 0 ? '+' : '−'}$${Math.abs(get - give).toFixed(2)}</b></div>
-            </div>`;
+                <div class="st-q-row"><span style="color:#aaa;">You give in total</span><b style="color:#28a745;">$${give.toFixed(2)}</b></div>
+                <div class="st-q-row"><span style="color:#aaa;">They give in total</span><b style="color:#e74c3c;">$${get.toFixed(2)}</b></div>
+                <div class="st-q-row"><span style="color:#aaa;">Total ratio</span><b style="color:${rc(tr)};">${tr.toFixed(2)}</b></div>
+                <div class="st-q-row"><span style="color:#aaa;" title="How far the total is from an even trade">Value left over</span><b style="color:#ccc;">${get - give >= 0 ? '+' : '−'}$${Math.abs(get - give).toFixed(2)}</b></div>
+            </div></div>`;
     }
 
     // A queued offer goes back into the picker (shape set to fit it), so it can be changed and queued again
@@ -2381,7 +2407,7 @@
 
     // Anything that uses a game that is already selected somewhere else is greyed out (not hidden)
     function applyConflicts() {
-        conflictKeys = selectedKeys();
+        { const nk = selectedKeys(); if (nk.size !== conflictKeys.size || [...nk].some(k => !conflictKeys.has(k))) conflictKeys = nk; } // same games: keep the same Set, so the cached lists stay valid
         // only the game that is already selected is greyed (its name), plus the tick box of every trade that uses it
         document.querySelectorAll('.st-combo-pick').forEach(b => {
             const deal = boxDeal(b);
@@ -2436,6 +2462,18 @@
         }
         const qa = byId('st-queue-add');
         if (qa) { const ready = !!sel && sel.pack.mine.length > 0 && sel.pack.theirs.length > 0; qa.disabled = !ready; qa.style.opacity = ready ? '' : '0.4'; }
+        const ts = byId('st-trades-sum');
+        if (ts) {
+            let give = 0, get = 0;
+            comboSel.forEach(d => { give += d.give.value; get += d.get.value; });
+            if (radarTab === 'xpicker' || !comboSel.size) { ts.textContent = ''; ts.style.display = 'none'; }
+            else {
+                const { min, max } = getRatioLimits(), r = give > 0 ? get / give : 0, ok = r >= min && r <= max;
+                ts.style.display = '';
+                ts.style.color = ok ? '#28a745' : '#e74c3c';
+                ts.textContent = `${comboSel.size} trade${comboSel.size > 1 ? 's' : ''} ticked · you give $${give.toFixed(2)} ⇄ they give $${get.toFixed(2)} · ratio ${r.toFixed(2)}${ok ? '' : ` (outside ${min}–${max})`}`;
+            }
+        }
     }
 
     function previewCombined() {
@@ -2509,8 +2547,19 @@
 
     // The closest trades of the current shape (1, 2, 3 or "up to N" games per side) for one trader's lists.
     // Every combo has to contain the games in needM / needT, and games the block functions refuse are not used.
+    const setsCache = new WeakMap();
     function findCombos(t, needM, needT, blockM, blockT, limit, lim) {
         const { min, max } = getRatioLimits();
+        let tc = setsCache.get(t);
+        if (!tc || tc.priceMap !== priceMap || tc.cSig !== conflictSig() || tc.sig !== excludeList.join(',') + !!radarSettings.skipLocked + t.mine.length + ',' + t.theirs.length) {
+            tc = { priceMap, cSig: conflictSig(), sig: excludeList.join(',') + !!radarSettings.skipLocked + t.mine.length + ',' + t.theirs.length, m: new Map() };
+            setsCache.set(t, tc);
+        }
+        const cachedSets = (arr, side, need, blocked) => {
+            const k = [side, [...need].sort().join(','), freeMin(side), freeMax(side), lim[side], String(blocked)].join('|');
+            if (!tc.m.has(k)) { if (tc.m.size > 40) tc.m.clear(); tc.m.set(k, sets(arr(), side, need, blocked)); }
+            return tc.m.get(k);
+        };
         const list = (arr, isMine) => arr.filter(e => e.isGame && priceOf(e) > 0 && !gameExcluded(e) && !(!isMine && radarSettings.skipLocked && e.locked))
             .map(e => ({ id: String(e.gameId), title: e.title, price: priceOf(e), e })).sort((a, b) => a.price - b.price);
         const sets = (arr, side, need, blocked) => {
@@ -2523,11 +2572,12 @@
                 if (pick >= 2 && nCr(pool.length, pick) > lim[side]) continue;
                 any = true;
                 const base = pick === 0 ? [[]] : pick === 1 ? pool.map(g => [g]) : combinationsExact(pool, pick);
-                all = all.concat(base.map(x => [...req, ...x]).filter(x => req.length > 0 || !hasExtremeDisparity(x)) /* a set with a game you ticked is your choice, however far apart the prices are (the picker already offers those games) */.map(x => ({ gs: x, v: x.reduce((a, g) => a + g.price, 0) })));
+                const built = base.map(x => req.length ? req.concat(x) : x).filter(x => req.length > 0 || !hasExtremeDisparity(x)) /* a set with a game you ticked is your choice, however far apart the prices are (the picker already offers those games) */.map(x => ({ gs: x, v: x.reduce((a, g) => a + g.price, 0) }));
+                for (const b of built) all.push(b);
             }
             return any ? all.sort((x, y) => x.v - y.v) : null;
         };
-        const ms = sets(list(t.mine, true), 'm', needM, blockM), ts = sets(list(t.theirs, false), 't', needT, blockT);
+        const ms = cachedSets(() => list(t.mine, true), 'm', needM, blockM), ts = cachedSets(() => list(t.theirs, false), 't', needT, blockT);
         if (!ms || !ts) return [];
         const vals = ts.map(o => o.v);
         const out = [];
@@ -2587,13 +2637,8 @@
         Object.assign(freeInfo[side], { full: priced.length, total: all.length, shown: list.length });
         return list.map(e => {
                 const g = pickerGame(e);
-                return `<label class="st-free-row" data-t="${esc(g.title.toLowerCase())}" style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; background: #1a1a2b; padding: 6px 8px; border-radius: 4px; border: 1px solid #2a2a40; cursor: pointer;">
-                    <span style="display: flex; align-items: center; gap: 6px; min-width: 0;">
-                        <input type="checkbox" class="st-free" data-side="${side}" data-id="${esc(e.gameId)}" style="width: 15px; height: 15px; cursor: pointer; flex: none;">
-                        <span style="font-size: 12px; color: #fff;">${gameLink(g)} <span style="color: ${color}; font-weight: bold;">${pTag(g.title, g.price)}</span></span>
-                    </span>
-                    <span class="st-free-proj" style="display: inline-block; min-width: 46px; text-align: right; font-size: 10px; color: #888; white-space: nowrap;"></span>
-                </label>`;
+                return `<label class="st-free-row" data-t="${esc(g.title.toLowerCase())}">
+<span class="st-fr-l"><input type="checkbox" class="st-free" data-side="${side}" data-id="${esc(e.gameId)}"><span class="st-fr-n">${gameLink(g)} <b class="st-fr-p ${side}">${pTag(g.title, g.price)}</b></span></span><span class="st-free-proj"></span></label>`;
         }).join('') || '<div style="color: #888; font-size: 12px;">Nothing with a price.</div>';
     }
 
@@ -2630,9 +2675,17 @@
 
     // With something already ticked: can this game still be part of ANY 2:2 trade inside the ratio range?
     // (the other game of its pair and the two games of the other side are free to choose, but must not be used elsewhere)
+    const conflictSig = () => [...conflictKeys].filter(k => !freeSel[k[0]] || !freeSel[k[0]].has(k.slice(1))).sort().join(',');
+    const feasCache = new WeakMap();
     function freeFeasibility(t = pickerTrader()) {
         if (!t) return () => true;
         const { min, max } = getRatioLimits();
+        const cSig = conflictSig();
+        const selSig = [...freeSel.m].join(',') + '|' + [...freeSel.t].join(',');
+        const listSig = [t.mine.length, t.theirs.length, excludeList.join(','), !!radarSettings.skipLocked, cSig ? selSig : ''].join('#');
+        const fullSig = [selSig, min, max, freeShape.m, freeShape.t, freeUp.m, freeUp.t].join('#');
+        const hit = feasCache.get(t);
+        if (hit && hit.priceMap === priceMap && hit.cSig === cSig && hit.listSig === listSig && hit.fullSig === fullSig) return hit.fn;
         const usable = (arr, isMine, side) => arr.filter(e => e.isGame && priceOf(e) > 0 && !gameExcluded(e) && !(!isMine && radarSettings.skipLocked && e.locked)
             && (freeSel[side].has(String(e.gameId)) || !conflictKeys.has(side + e.gameId))).map(e => ({ id: String(e.gameId), price: priceOf(e) }));
         const mk = list => {
@@ -2641,7 +2694,8 @@
                 ? combinationsExact(byPrice, 2).map(x => x[0].price + x[1].price).sort((a, b) => a - b) : null; // null = too many to check: assume possible
             return { byPrice, ids: new Map(byPrice.map(g => [g.id, g])), prices: byPrice.map(g => g.price), pairs };
         };
-        const myL = mk(usable(t.mine, true, 'm')), thL = mk(usable(t.theirs, false, 't'));
+        const sameLists = hit && hit.priceMap === priceMap && hit.cSig === cSig && hit.listSig === listSig;
+        const myL = sameLists ? hit.myL : mk(usable(t.mine, true, 'm')), thL = sameLists ? hit.thL : mk(usable(t.theirs, false, 't'));
         // is there a pair on side L, containing the games in selIds, whose total is inside [lo, hi]?
         const exists = (L, selIds, lo, hi, kind) => {
             const sel = [...selIds].map(id => L.ids.get(id)).filter(Boolean);
@@ -2660,29 +2714,71 @@
             const k = lowerBound(L.pairs, lo);
             return k < L.pairs.length && L.pairs[k] <= hi;
         };
-        // 3 games on a side: too many combinations to check one by one, so only check that the possible totals can still meet
+        // fallback when there are too many combinations: only check that the possible totals can still meet
         const approx = (side, id) => {
             const mine = side === 'm';
             const own = mine ? myL : thL, other = mine ? thL : myL;
             const g = own.ids.get(String(id));
             if (!g) return true;
             const range = (L, selIds, kmin, kmax, extra) => {
-                const chosen = [...selIds].map(i => L.ids.get(i)).filter(Boolean);
-                if (extra) chosen.push(extra);
-                const taken = new Set(chosen.map(x => x.id));
-                const rest = L.byPrice.filter(x => !taken.has(x.id));
-                const needMin = Math.max(0, kmin - chosen.length), needMax = Math.min(kmax - chosen.length, rest.length);
-                if (kmax - chosen.length < 0 || rest.length < needMin) return null;
-                const base = chosen.reduce((a, x) => a + x.price, 0);
-                return [base + rest.slice(0, needMin).reduce((a, x) => a + x.price, 0), base + rest.slice(rest.length - needMax).reduce((a, x) => a + x.price, 0)];
+                const key = [...selIds].join(','); // the list without the ticked games, with running totals from both ends
+                let R = L.rangeCache && L.rangeCache.key === key ? L.rangeCache : null;
+                if (!R) {
+                    const chosen = [...selIds].map(i => L.ids.get(i)).filter(Boolean), taken = new Set(chosen.map(x => x.id));
+                    const rest = L.byPrice.filter(x => !taken.has(x.id)), pos = new Map(rest.map((x, i) => [x.id, i]));
+                    const lo = [0], hi = [0];
+                    rest.forEach((x, i) => { lo.push(lo[i] + x.price); hi.push(hi[i] + rest[rest.length - 1 - i].price); });
+                    R = L.rangeCache = { key, n: chosen.length, base: chosen.reduce((a, x) => a + x.price, 0), rest, pos, lo, hi };
+                }
+                const ex = extra && R.pos.has(extra.id) ? extra : null, n = R.n + (ex ? 1 : 0), len = R.rest.length - (ex ? 1 : 0);
+                const needMin = Math.max(0, kmin - n), needMax = Math.min(kmax - n, len);
+                if (kmax - n < 0 || len < needMin) return null;
+                const i = ex ? R.pos.get(ex.id) : -1, j = ex ? R.rest.length - 1 - i : -1; // its place from the cheap end / the dear end
+                const cheap = i >= 0 && i < needMin ? R.lo[needMin + 1] - ex.price : R.lo[needMin];
+                const dear = j >= 0 && j < needMax ? R.hi[needMax + 1] - ex.price : R.hi[needMax];
+                const base = R.base + (ex ? ex.price : 0);
+                return [base + cheap, base + dear];
             };
             const oSide = side, tSide = mine ? 't' : 'm';
             const o = range(own, freeSel[oSide], freeMin(oSide), freeMax(oSide), g), t = range(other, freeSel[tSide], freeMin(tSide), freeMax(tSide), null);
             if (!o || !t) return false;
             return mine ? t[1] >= o[0] * min && t[0] <= o[1] * max : o[1] >= t[0] * min && o[0] <= t[1] * max;
         };
-        return (side, id) => {
-            if (freeShape.m > 2 || freeShape.t > 2 || freeUp.m || freeUp.t) return approx(side, id);
+        // 3 per side / "up to": list every way to fill each side (when that is not too many) and keep the games that appear in a working trade
+        const COMBO_LIMIT = 60000;
+        const fills = side => { // all totals for the rest of this side: [{ sum, ids }] or null when too many
+            const L = side === 'm' ? myL : thL;
+            const chosen = [...freeSel[side]].map(i => L.ids.get(i)).filter(Boolean), taken = new Set(chosen.map(x => x.id));
+            const rest = L.byPrice.filter(x => !taken.has(x.id)), base = chosen.reduce((a, x) => a + x.price, 0);
+            const lo = Math.max(0, freeMin(side) - chosen.length), hi = Math.min(freeMax(side) - chosen.length, rest.length);
+            if (hi < lo) return [];
+            let n = 0; for (let c = lo; c <= hi; c++) { n += nCr(rest.length, c); if (n > COMBO_LIMIT) return null; }
+            const out = [];
+            for (let c = lo; c <= hi; c++) (c ? combinationsExact(rest, c) : [[]]).forEach(x => out.push({ sum: base + x.reduce((a, y) => a + y.price, 0), ids: x.map(y => y.id) }));
+            return out;
+        };
+        let exact;
+        const exactOk = () => {
+            if (exact !== undefined) return exact;
+            const fm = fills('m'), ft = fills('t');
+            if (!fm || !ft) return (exact = null);
+            const tSums = ft.map(f => f.sum).sort((a, b) => a - b), mSums = fm.map(f => f.sum).sort((a, b) => a - b);
+            const has = (arr, lo, hi) => { const j = lowerBound(arr, lo); return j < arr.length && arr[j] <= hi + 1e-9; };
+            const ok = { m: new Set(), t: new Set() };
+            fm.forEach(f => { if (has(tSums, f.sum * min - 1e-9, f.sum * max)) f.ids.forEach(i => ok.m.add(i)); });
+            ft.forEach(f => { if (has(mSums, f.sum / max - 1e-9, f.sum / min)) f.ids.forEach(i => ok.t.add(i)); });
+            return (exact = ok);
+        };
+        const memo = new Map();
+        const fn = (side, id) => { const k = side + id; if (!memo.has(k)) memo.set(k, check(side, id)); return memo.get(k); };
+        feasCache.set(t, { priceMap, cSig, listSig, fullSig, myL, thL, fn });
+        return fn;
+        function check(side, id) {
+            if (freeShape.m > 2 || freeShape.t > 2 || freeUp.m || freeUp.t) {
+                if (freeSel[side].has(String(id))) return true;
+                const ok = exactOk();
+                return ok ? ok[side].has(String(id)) : approx(side, id);
+            }
             const mine = side === 'm';
             const own = mine ? myL : thL, other = mine ? thL : myL, ownSel = freeSel[side], otherSel = freeSel[mine ? 't' : 'm'];
             const g = own.ids.get(String(id));
@@ -2694,7 +2790,7 @@
                 const total = g.price + m; // the pair this game would belong to
                 return mine ? exists(other, otherSel, total * min, total * max, kOther) : exists(other, otherSel, total / max, total / min, kOther);
             });
-        };
+        }
     }
 
     // Ticks, the 2-per-side limit, name filter (matches first, the rest greyed), clashes with other selections,
@@ -2708,6 +2804,8 @@
         });
     }
 
+    const setSt = (el, k, v) => { if (el.style[k] !== v) el.style[k] = v; };
+    const setTx = (el, v) => { if (el.textContent !== v) el.textContent = v; };
     function syncFree() {
         updateFreeCounts();
         const { min, max } = getRatioLimits();
@@ -2745,18 +2843,19 @@
             const proj = row.querySelector('.st-free-proj');
             const g2 = side === 'm' ? give + freePrice('m', b.dataset.id) : give, t2 = side === 't' ? get + freePrice('t', b.dataset.id) : get;
             let over = false;
-            if (b.checked || full || !(freeSel.m.size || freeSel.t.size) || !(g2 > 0 && t2 > 0)) proj.textContent = '';
+            if (b.checked || full || !(freeSel.m.size || freeSel.t.size) || !(g2 > 0 && t2 > 0)) setTx(proj, '');
             else {
                 const r = t2 / g2;
-                proj.textContent = `→ ${r.toFixed(2)}`;
-                proj.style.color = r >= min && r <= max ? '#28a745' : '#666';
+                setTx(proj, `→ ${r.toFixed(2)}`);
+                setSt(proj, 'color', r >= min && r <= max ? '#28a745' : '#666');
                 const otherSide = side === 'm' ? 't' : 'm';
                 over = !pt && (side === 'm' ? r < min : r > max) && freeSel[otherSide].size >= freeMax(otherSide); // matches page: traders can price a game differently, so there the per-trader check below decides; more games only push it further the same way; the other side can not make up for it any more
             }
             const dead = !b.checked && !full && (noTrader(side, b.dataset.id) || (!!feas && !feas(side, b.dataset.id))); // no 2:2 trade with this game is possible any more
-            row.style.opacity = hit && !clash && !full && !over && !dead ? '' : '0.35';
-            row.style.order = b.checked ? '-1' : clash ? '3' : !hit ? '2' : (full || over || dead) ? '1' : ''; // ticked on top, then available in ratio, then out of ratio, last the ones a chosen trade took (each group: highest price first)
-            b.disabled = queued || (!b.checked && (full || over || dead)); // no valid 2:2 trade left with this game: not selectable
+            setSt(row, 'opacity', hit && !clash && !full && !over && !dead ? '' : '0.35');
+            setSt(row, 'order', b.checked ? '-1' : clash ? '3' : !hit ? '2' : (full || over || dead) ? '1' : ''); // ticked on top, then available in ratio, then out of ratio, last the ones a chosen trade took (each group: highest price first)
+            const dis = queued || (!b.checked && (full || over || dead)); // no valid 2:2 trade left with this game: not selectable
+            if (b.disabled !== dis) b.disabled = dis;
             row.classList.toggle('st-unavail', !b.checked && hideBy(clash, full || over || dead));
         });
         // the whole 2:2 card goes (with hide-unavailable) when a side can not be completed any more
@@ -2765,6 +2864,18 @@
             const ok = feas ? (side => freeSel[side].size >= freeMax(side) || [...document.querySelectorAll(`input.st-free[data-side="${side}"]`)].some(b => !b.checked && feas(side, b.dataset.id))) : null;
             wrapFree.classList.toggle('st-unavail', hideOn() && !!feas && !(ok('m') && ok('t')));
         }
+        updateFreeLive(give, get);
+    }
+
+    let freeUiTimer = 0;
+    function scheduleFreeUi() {
+        if (freeUiTimer) return;
+        freeUiTimer = requestAnimationFrame(() => setTimeout(() => { freeUiTimer = 0; updateFreeUi(); }, 0));
+    }
+
+    function updateFreeLive(give, get) {
+        const { min, max } = getRatioLimits();
+        if (give === undefined) { const sum = side => [...freeSel[side]].reduce((x, id) => x + freePrice(side, id), 0); give = sum('m'); get = sum('t'); }
         const live = byId('st-free-live');
         if (!live) return;
         if (freeCount() <= 0) { live.style.color = '#888'; live.textContent = `Tick ${freeLabel('m')} of your games and ${freeLabel('t')} of theirs to see the live ratio.`; return; }
